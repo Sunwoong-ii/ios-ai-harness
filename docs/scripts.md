@@ -26,6 +26,16 @@
 - **시뮬레이터**: 설정의 기기 이름과 OS로 UDID를 찾는다. 없으면 설치된 iPhone 목록을 보여주고 멈춘다.
 - **종료 코드**: 성공 0, 빌드·테스트 실패는 xcodebuild의 코드(보통 65), 화면 조작(run·ui) 실패 1, 설정·인자 오류 2
 
+## guard
+
+~~~bash
+scripts/harness/guard read App/ContentView.swift
+scripts/harness/guard edit App.xcodeproj/project.pbxproj
+scripts/harness/guard command git -C . push origin main
+~~~
+
+자동 훅을 지원하지 않는 환경에서도 파일 경로와 Git 또는 GitHub CLI 인자를 검사한다. 파일 내용은 읽지 않으며 전달받은 명령을 실행하지 않는다. 종료 코드 0은 통과, 1은 사용법 오류, 2는 거부, 3은 사용자 승인 필요를 뜻한다. 인자 없이 실행하면 표준 입력으로 PreToolUse JSON을 받는다. 금지된 호출에는 deny 응답을 출력하고 그 외에는 판단을 호스트에 맡긴다.
+
 ## build
 
 ```bash
@@ -55,7 +65,7 @@ scripts/harness/test --package Packages     # 로컬 패키지를 패키지 폴�
 ```
 
 - 순서: 필요하면 install·generate → `xcodebuild test -quiet` → `xcresulttool get test-results`로 요약
-- 성공: `✓ test CoreTracking · 통과 20 · 7s`. 테스트가 0개면 `실행된 테스트 없음`으로 표시한다.
+- 성공: `✓ test CoreTracking · 통과 20 · 7s`. 예상 실패와 건너뛴 테스트는 통과 수에서 빼고 따로 표시한다. 테스트가 0개면 `실행된 테스트 없음`으로 표시한다.
 - 실패: 실패한 테스트마다 두 줄을 출력하고, 로그와 결과 번들 경로를 붙인다.
   ```
     Modules/Core/CoreTracking/Tests/Sources/LeanAngleAnalyzerTests.swift:70: XCTAssertEqual failed: ("1") is not equal to ("2")

@@ -170,7 +170,7 @@ if [ "$plan" = 1 ]; then
     elif [ -n "$package" ]; then
       note=""
       if [ "$kind" = build ]; then note=" · 테스트 없음"; fi
-      echo "  $kind $label (${scheme:+$scheme, }패키지 폴더 $package에서$note)"
+      echo "  $kind $label (${scheme:+$scheme, }패키지 폴더 ${package}에서$note)"
     else
       echo "  $kind $label ($scheme)"
     fi

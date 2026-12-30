@@ -61,17 +61,21 @@ template/ ──────────────┴────────�
                                                     scripts/harness/*
                                                     .harness/.gitignore
 
-plugin/ ─────────── 플러그인으로 켬 (복사 안 함) ───▶ 훅, ios-reviewer, ios-ui-check
+plugin/ ─────────── Claude Code에서 켬 ─────────▶ 훅, ios-reviewer, ios-ui-check
                     (.claude/settings.local.json)
 ```
 
 - `template/`의 파일은 프로젝트에 **복사**된다. 프로젝트 저장소에 커밋되므로 사람·CI·다른 에이전트도 같은 스크립트를 쓴다.
-- `plugin/`은 **복사하지 않는다.** 프로젝트가 플러그인을 켜면 Claude Code가 이 저장소에서 바로 불러온다. 여러 프로젝트에 같은 훅·리뷰어·스킬을 적용하기 위해서다.
+- 훅 검사 코드와 리뷰 기준은 공통 파일로 배포한다. 프로젝트가 플러그인을 켜면 Claude Code가 이 저장소에서 바로 불러온다. 여러 프로젝트에 같은 훅·리뷰어·스킬을 적용하기 위해서다.
 - 프로젝트마다 다른 값은 `.harness/project.json` 하나에만 있다. 그래서 스크립트와 지침은 모든 프로젝트에서 글자 하나 다르지 않다.
 
 ## 동작 흐름
 
 ### 1. 설치
+
+기본값은 Claude Code다. Codex는 `scripts/dev-install --agent codex ~/path/to/MyApp`, 두 환경은 `--agent all`, 공통 도구만 설치하려면 `--agent common`을 사용한다. [설치 옵션과 훅 승인 절차](docs/template.md)를 확인한다.
+
+Codex에서는 프로젝트 명령 규칙과 편집 훅, `ios-reviewer`를 등록한다. 다른 환경에서도 `scripts/harness/guard`로 검사하고 `scripts/harness/ios-reviewer.md`로 검토할 수 있다. [권한 적용 범위](docs/decisions/0007-agent-adapters.md)는 환경마다 다르다.
 
 ```bash
 scripts/dev-install ~/path/to/MyApp
@@ -197,9 +201,9 @@ PR을 만들기 전에 메인 에이전트가 플러그인의 서브에이전트
 4. `[차단|권장|참고] 경로:줄 — 문제`, 근거, 제안을 보고한다. 마지막에 실제로 연 파일과 규칙을 적는다.
 
 - 중점 항목: 동시성 격리, 모듈 의존 방향, 접근성, 테스트 약화·설정 완화 같은 편법, 과설계
-- 도구는 Read·Grep·Glob·Bash뿐이고 코드를 고치지 않는다.
-- Claude Code 안에서 도는 서브에이전트다. 메인 세션과 같은 모델을 쓰고(`model: inherit`), Codex를 부르지 않는다.
-- Codex로 하는 리뷰(예: Codex 플러그인의 `/codex:review`)와는 별개다. 프로젝트가 원하면 둘을 함께 쓸 수 있지만, Codex 리뷰는 하네스에 포함되지 않는다.
+- Claude Code의 도구는 Read·Grep·Glob·Bash로 한정한다. 공통 리뷰 지침은 코드 수정을 금지한다.
+- Claude Code에서는 플러그인 서브에이전트로 실행한다. 메인 세션과 같은 모델을 쓰고(`model: inherit`), Codex를 부르지 않는다.
+- Codex로 하는 리뷰(예: Codex 플러그인의 `/codex:review`)와는 별개다. Codex용 ios-reviewer는 같은 기준을 읽는다.
 
 ### 8. 개선: 같은 실수는 한 번만
 
@@ -246,7 +250,7 @@ template 안의 경로가 그대로 대상 프로젝트 루트 기준 경로가 
 
 ### plugin/ — Claude Code 플러그인 ios-harness
 
-복사하지 않고 Claude Code가 이 저장소에서 바로 불러온다. 구성은 [docs/plugin.md](docs/plugin.md)에 있다.
+Claude Code가 이 저장소에서 바로 불러온다. 설치 도구는 훅 스크립트와 리뷰 지침 본문을 공통 파일로도 배포한다. 구성은 [docs/plugin.md](docs/plugin.md)에 있다.
 
 | 파일 | 계층 | 역할 |
 |---|---|---|
@@ -319,6 +323,7 @@ MyApp/
 │       └── project/*.md           프로젝트 고유 규칙 (프로젝트가 관리)
 └── scripts/harness/
     ├── build, test, verify, run, ui
+    ├── guard, ios-reviewer.md
     └── lib.sh
 ```
 
@@ -351,6 +356,7 @@ claude plugin validate plugin
 - 단위 9 진행 중: MotoTrace에 설치를 마쳤고, 운영하며 실패를 기록하는 중이다. 이 기록으로 이후 순서를 정한다.
 - 단위 10 완료: 앱을 실행해 화면을 확인하는 run·ui와 `ios-ui-check` 스킬
 - 단위 15 진행 중: xcodeproj 앱 WorkoutRest(Xcode 27 `project.xcproj` + SPM 로컬 패키지)에 적용하며 막힌 곳을 고쳤다(ADR 0006).
-- 이후 후보: 빌드·Tuist 스킬, 워크플로 스킬, 플러그인 배포와 init/sync/doctor, Codex 어댑터, 평가 등
+- 단위 16 완료. Codex의 프로젝트 훅과 명령 승인 규칙, 리뷰어를 설치한다. 다른 에이전트에서도 쓸 수 있는 공통 검사와 검토 문서를 제공한다.
+- 이후 후보: 빌드·Tuist 스킬, 워크플로 스킬, 플러그인 배포와 init/sync/doctor, 평가 등
 
 자세한 내용은 [docs/roadmap.md](docs/roadmap.md)에 있다. 이 저장소에 기여하는 방법(브랜치, 커밋 규칙)은 [AGENTS.md](AGENTS.md)에 있다.

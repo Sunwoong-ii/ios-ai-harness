@@ -1,0 +1,8 @@
+# ios-harness managed
+# sandbox 밖에서 실행할 때 확인을 요청한다. 자동 승인 규칙은 추가하지 않는다.
+prefix_rule(pattern=["git", ["push", "clean", "restore", "rebase"]], decision="prompt")
+prefix_rule(pattern=["git", "reset", "--hard"], decision="prompt")
+prefix_rule(pattern=["git", "checkout", ["--", "."]], decision="prompt")
+prefix_rule(pattern=["git", "branch", "-D"], decision="prompt")
+prefix_rule(pattern=["git", "commit", ["--no-verify", "-n"]], decision="prompt")
+prefix_rule(pattern=["gh", "pr", ["create", "merge"]], decision="prompt")

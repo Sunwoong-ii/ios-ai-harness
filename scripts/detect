@@ -621,7 +621,7 @@ resolved_with_macros="$(
     || true
 )"
 if [ -n "$resolved_with_macros" ]; then
-  note "매크로 패키지를 씁니다 ($resolved_with_macros에 swift-syntax)." \
+  note "매크로 패키지를 씁니다 (${resolved_with_macros}에 swift-syntax)." \
     "빌드가 'Macro … must be enabled'로 막히면 사람이 확인한 뒤 skipMacroValidation을 true로 바꾸세요"
 fi
 

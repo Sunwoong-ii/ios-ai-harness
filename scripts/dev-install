@@ -6,16 +6,27 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-사용법: scripts/dev-install <프로젝트 경로>
+사용법: scripts/dev-install [--agent claude|codex|common|all] <프로젝트 경로>
+
+  common은 공통 지침, guard, 검토 기준과 프로젝트 스크립트만 설치한다.
+  claude(기본값)와 codex는 해당 환경의 설정을 추가한다. all은 둘 다 설치한다.
+  선택하지 않은 환경의 기존 설정은 그대로 둔다.
 
   template/의 파일을 프로젝트에 설치한다.
   - scripts/harness/, .harness/.gitignore, .claude/rules/harness/는 template과 같게 맞춘다
   - AGENTS.md는 하네스 관리 블록만 넣거나 바꾸고, 프로젝트 영역은 건드리지 않는다
-  - .claude/settings.json에는 권한 규칙을 합친다 (기존 내용 유지)
-  - .claude/settings.local.json에 이 저장소를 로컬 마켓플레이스로 등록하고 플러그인을 켠다
+  - Claude Code용 .claude/settings.json에는 권한 규칙을 합친다 (기존 내용 유지)
+  - Claude Code용 .claude/settings.local.json에 이 저장소를 로컬 마켓플레이스로 등록하고 플러그인을 켠다
   - .harness/project.json이 없으면 scripts/detect로 초안을 만든다
 EOF
 }
+
+agent=claude
+if [ "${1:-}" = --agent ]; then
+  agent="${2:-}"
+  case "$agent" in claude|codex|common|all) shift 2 ;; *) usage >&2; exit 2 ;; esac
+fi
+if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
 
 case "${1:-}" in
   -h | --help)
@@ -75,6 +86,10 @@ write_if_changed() {
   local new_content_file="$2"   # 새 내용이 담긴 임시 파일
   local label="$3"              # 결과에 보일 이름
 
+  if [ -L "$dest_file" ]; then
+    echo "dev-install: 심볼릭 링크를 확인하세요: $label" >&2
+    exit 1
+  fi
   if [ -f "$dest_file" ] && cmp -s "$new_content_file" "$dest_file"; then
     return 0
   fi
@@ -82,6 +97,48 @@ write_if_changed() {
   cp "$new_content_file" "$dest_file"
   changed "$label"
 }
+
+# Codex가 이미 쓰는 설정은 건드리지 않는다. JSON이 깨졌거나 이름이 겹치면
+# 공통 파일도 쓰기 전에 중단한다. 기존 훅의 실행 순서는 유지한다.
+prepare_codex() {
+  local rel dest input
+  for rel in .codex .codex/rules .codex/agents .codex/hooks.json \
+      .codex/rules/ios-harness.rules .codex/agents/ios-reviewer.toml; do
+    dest="$target_project_dir/$rel"
+    if [ -L "$dest" ]; then
+      echo "dev-install: 심볼릭 링크를 먼저 확인하세요: $rel" >&2
+      return 1
+    fi
+    case "$rel" in
+      *.toml|*.rules)
+        if [ -f "$dest" ] && [ "$(head -n 1 "$dest")" != '# ios-harness managed' ]; then
+          echo "dev-install: 프로젝트가 이미 쓰는 파일입니다: $rel" >&2
+          return 1
+        fi ;;
+    esac
+  done
+
+  input="$target_project_dir/.codex/hooks.json"
+  if [ ! -f "$input" ]; then
+    echo '{}' > "$tmp_dir/no-hooks"
+    input="$tmp_dir/no-hooks"
+  fi
+  jq -s '
+    if length != 2 or (.[0] | type != "object") then error("hooks.json 형식 오류") else . end |
+    .[0] as $project | .[1].hooks.PreToolUse[0] as $wanted |
+    $project | .hooks.PreToolUse |= (
+      (. // []) |
+      if type != "array" then error("PreToolUse 배열이 필요합니다")
+      elif any(.[]; . == $wanted) then .
+      elif any(.[]; any(.hooks[]?; .command == $wanted.hooks[0].command)) then
+        error("같은 guard 명령이 다른 설정에 있습니다. 중복 등록하지 않습니다.")
+      else . + [$wanted] end
+    )' "$input" "$template_dir/.codex/hooks.json" > "$tmp_dir/hooks.json"
+}
+
+case "$agent" in
+  codex|all) prepare_codex ;;
+esac
 
 # --- 1. 프로젝트 설정 파일 -------------------------------------------------------
 
@@ -124,6 +181,14 @@ fi
 if [ ! -d "$target_project_dir/.claude/rules/project" ]; then
   install_file ".claude/rules/project/.gitkeep"
 fi
+
+# 훅과 리뷰 지침은 플러그인의 단일 원본을 쓴다. Claude 전용 메타데이터는 제외한다.
+write_if_changed "$target_project_dir/scripts/harness/guard" \
+  "$harness_repo_dir/plugin/hooks/protect-generated.sh" "scripts/harness/guard"
+chmod +x "$target_project_dir/scripts/harness/guard"
+sed '1,/^---$/d' "$harness_repo_dir/plugin/agents/ios-reviewer.md" > "$tmp_dir/reviewer"
+write_if_changed "$target_project_dir/scripts/harness/ios-reviewer.md" \
+  "$tmp_dir/reviewer" "scripts/harness/ios-reviewer.md"
 
 # --- 3. AGENTS.md ------------------------------------------------------------
 
@@ -172,6 +237,7 @@ else
     "관리 블록과 겹치거나 충돌하는 내용을 지운다"
 fi
 
+install_claude() {
 # --- 4. CLAUDE.md ------------------------------------------------------------
 
 if [ ! -f "$target_project_dir/CLAUDE.md" ]; then
@@ -250,6 +316,19 @@ EOF
   if [ -n "$plugin_off" ]; then
     todo "다른 워크트리에서 플러그인(훅·리뷰어·스킬)이 꺼져 있다. 각 경로에도 dev-install을 실행한다:$plugin_off"
   fi
+fi
+
+}
+
+case "$agent" in
+  claude|all) install_claude ;;
+esac
+
+if [ "$agent" = codex ] || [ "$agent" = all ]; then
+  install_file .codex/rules/ios-harness.rules
+  install_file .codex/agents/ios-reviewer.toml
+  write_if_changed "$target_project_dir/.codex/hooks.json" "$tmp_dir/hooks.json" ".codex/hooks.json"
+  todo "Codex의 프로젝트 신뢰 상태와 /hooks 또는 Settings > Hooks에서 guard를 확인한다. 승인 전에는 훅이 실행되지 않는다."
 fi
 
 # 화면 요소 읽기·탭·입력(scripts/harness/ui)에는 AXe가 필요하다. 설치는 사람이 정한다(ADR 0005).

@@ -92,9 +92,11 @@ summary="$(harness_test_summary "$result")"
 total=0
 failed=0
 skipped=0
+expected=0
 if [ -n "$summary" ]; then
   total="$(printf '%s' "$summary" | jq '.totalTestCount // 0')"
   failed="$(printf '%s' "$summary" | jq '.failedTests // 0')"
+  expected="$(printf '%s' "$summary" | jq '.expectedFailures // 0')"
   skipped="$(printf '%s' "$summary" | jq '.skippedTests // 0')"
 fi
 note=""
@@ -102,11 +104,12 @@ if [ "$generated_now" = 1 ]; then note=" (generate 포함)"; fi
 skip_note=""
 if [ "$skipped" -gt 0 ]; then skip_note=" · 건너뜀 $skipped"; fi
 
+if [ "$expected" -gt 0 ]; then skip_note=" · 예상 실패 $expected$skip_note"; fi
 if [ "$code" -eq 0 ]; then
   if [ "$total" -eq 0 ]; then
     echo "✓ test $scheme · 실행된 테스트 없음 · ${elapsed}s$note"
   else
-    echo "✓ test $scheme · 통과 $((total - skipped))$skip_note · ${elapsed}s$note"
+    echo "✓ test $scheme · 통과 $((total - skipped - expected))$skip_note · ${elapsed}s$note"
   fi
   exit 0
 fi

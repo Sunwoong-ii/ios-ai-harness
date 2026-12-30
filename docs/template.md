@@ -3,6 +3,35 @@
 `template/`의 파일이 각 프로젝트의 어디에 설치되고 어떻게 갱신되는지 정리한다.
 설치 도구는 단위 9(dev-install), 갱신 도구는 후보 14(init/sync/doctor)에서 만든다.
 
+## 에이전트 선택
+
+~~~bash
+scripts/dev-install --agent codex ~/path/to/MyApp
+scripts/dev-install --agent common ~/path/to/MyApp
+scripts/dev-install --agent all ~/path/to/MyApp
+~~~
+
+| 옵션 | 설치 내용 |
+|---|---|
+| `common` | AGENTS.md, 상황별 규칙, 검사 도구, 리뷰 기준, 빌드와 테스트 스크립트 |
+| `claude` 또는 생략 | 공통 파일과 Claude Code 설정 및 로컬 플러그인 |
+| `codex` | 공통 파일과 Codex 훅, 명령 승인 규칙 및 리뷰어 |
+| `all` | 공통 파일과 두 환경의 설정 |
+
+선택하지 않은 환경의 설정은 삭제하지 않는다. 갱신할 때도 같은 옵션을 사용한다. 공통 규칙 파일은 기존 `.claude/rules/`에 유지한다. 다른 에이전트는 AGENTS.md의 표를 따라 읽는다. AGENTS.md를 자동으로 인식하지 않는 도구에서는 루트 지침으로 연결한다.
+
+### Codex 설치 확인
+
+1. Git 프로젝트의 루트에서 설치한다. 기존 `.codex/hooks.json`에 PreToolUse 항목을 합친다. 기존 훅의 순서를 유지하고 같은 항목은 추가하지 않는다. 하네스가 관리하지 않는 동명 리뷰어나 규칙 파일이 있으면 설치 전에 중단한다.
+2. 프로젝트를 신뢰할 수 있는지 직접 확인한다. Codex CLI의 `/hooks` 또는 데스크톱 앱의 Settings → Hooks에서 등록된 명령과 실제 `scripts/harness/guard` 내용을 검토한 후 승인한다. 미승인 훅은 건너뛴다. 명령 규칙과 리뷰어는 새 세션에서 확인한다.
+3. 아래 명령의 결과에서 `prompt`를 확인한다. 실제 push는 하지 않는다.
+
+~~~bash
+codex execpolicy check --rules .codex/rules/ios-harness.rules -- git push origin main
+~~~
+
+명령 규칙은 샌드박스 밖에서 실행할 때 적용된다. 자동으로 막을 수 있는 범위는 [ADR 0007](decisions/0007-agent-adapters.md)에 정리했다.
+
 ## 설치 위치
 
 template 안의 경로가 그대로 프로젝트 루트 기준 경로가 된다.
@@ -10,6 +39,9 @@ template 안의 경로가 그대로 프로젝트 루트 기준 경로가 된다.
 | template 경로 | 성격 | 갱신할 때 |
 |---|---|---|
 | `AGENTS.md` | 위쪽은 프로젝트 영역, 아래쪽은 하네스 관리 블록 | 관리 블록만 바꾼다 |
+| `.codex/hooks.json` | 프로젝트 편집 훅 | PreToolUse 목록에 병합 |
+| `.codex/rules/ios-harness.rules` | 명령 승인 요청 | 관리 파일만 갱신 |
+| `.codex/agents/ios-reviewer.toml` | 공통 리뷰 문서를 읽는 역할 | 관리 파일만 갱신 |
 | `CLAUDE.md` | AGENTS.md를 import하는 연결 파일 | 그대로 둔다 |
 | `.claude/rules/harness/*.md` | 하네스가 관리하는 상황별 규칙 | 통째로 바꾼다 |
 | `.claude/rules/project/` | 프로젝트 고유 규칙을 두는 자리 (`.gitkeep`만 있음) | 건드리지 않는다 |
@@ -30,7 +62,7 @@ template 안의 경로가 그대로 프로젝트 루트 기준 경로가 된다.
 - 표시와 안내는 HTML 주석이라 Claude의 컨텍스트에서는 빠진다. 파일을 열어 고칠 때는 보인다.
 - 명령 블록에는 프로젝트별 값을 채워 넣지 않는다. 스크립트가 `.harness/project.json`을 직접 읽기 때문에 명령이 모든 프로젝트에서 같다.
 
-## 설치: scripts/dev-install
+## 기본 설치와 Claude Code 설정
 
 ```bash
 scripts/dev-install <프로젝트 경로>

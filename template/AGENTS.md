@@ -34,7 +34,13 @@
 - 실패하면 출력에 나온 첫 에러의 위치부터 고친다. 전체 로그와 결과 번들은 `.harness/out/`에 있다.
 - 화면을 바꿨으면 앱을 실행해 확인한다. 절차는 `ios-ui-check` 스킬(ios-harness 플러그인)에 있고, 다른 에이전트는 `scripts/harness/ui --help`를 본다.
 - 결과는 실제로 실행한 명령과 출력으로 보고한다. 실행하지 못한 검증은 못 했다고 밝힌다.
-- PR을 만들기 전에는 `ios-reviewer` 서브에이전트(ios-harness 플러그인)에 변경 검토를 맡기고, 차단 항목을 고친 뒤 올린다.
+- PR 전 또는 리뷰 요청 시 Claude Code는 `ios-harness:ios-reviewer`, Codex는 `ios-reviewer`에 검토를 맡긴다. 위임할 수 없으면 `scripts/harness/ios-reviewer.md`를 읽고 같은 기준으로 직접 검토한 뒤 직접 검토했다고 밝힌다. PR 전에 차단 항목을 고친다.
+
+## 에이전트 공통 권한
+
+- 서명 파일(`*.p12`, `*.p8`, `*.mobileprovision`)과 `.env`, `.env.*`는 읽거나 수정하지 않는다. 생성 파일과 `*.pbxproj`는 직접 고치지 않는다.
+- 자동 훅이 없거나 꺼져 있으면 파일을 읽거나 고치기 전에 `scripts/harness/guard read <경로>` 또는 `scripts/harness/guard edit <경로>`로 검사한다. 거부된 파일은 열거나 변경하지 않는다.
+- 외부에 반영하거나 변경을 잃을 수 있는 Git·GitHub 명령은 `scripts/harness/guard command git …` 또는 `scripts/harness/guard command gh …`로 검사한다. 명령은 실행되지 않는다. 종료 코드 2는 거부, 3은 사용자 요청이나 승인이 필요함을 뜻한다. 허용돼도 아래 규칙을 지킨다.
 
 ## 꼭 지킬 규칙
 

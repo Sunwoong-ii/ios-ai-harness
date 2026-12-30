@@ -14,6 +14,13 @@ mkdir -p "$work/bin"
 cat > "$work/bin/xcodebuild" <<'EOF'
 #!/bin/bash
 echo "cwd=$PWD $*" >> "$CALLS"
+if [ -n "${FAKE_SUMMARY:-}" ]; then
+  prev=""
+  for arg in "$@"; do
+    if [ "$prev" = "-resultBundlePath" ]; then mkdir -p "$arg"; fi
+    prev="$arg"
+  done
+fi
 if [ "$1" = -list ]; then
   printf '{"workspace":{"name":"Modules","schemes":%s}}\n' "${FAKE_SCHEMES:-[\"Modules\"]}"
   exit 0
@@ -26,6 +33,7 @@ EOF
 cat > "$work/bin/xcrun" <<'EOF'
 #!/bin/bash
 case "$1 $2" in
+  "xcresulttool get") echo "$FAKE_SUMMARY" ;;
   "simctl list") jq -n '{devices: {"com.apple.CoreSimulator.SimRuntime.iOS-26-5": [{name: "iPhone 17 Pro", udid: "SIM1", state: "Shutdown"}]}}' ;;
 esac
 EOF
@@ -98,5 +106,9 @@ FAKE_MACRO_ERROR=1 run_script build > /dev/null
 assert_eq "macro: 켜면 build에 붙인다" "yes" "$(has_arg -skipMacroValidation)"
 FAKE_MACRO_ERROR=1 run_script test --package Packages > /dev/null
 assert_eq "macro: 켜면 test --package에도 붙인다" "yes" "$(has_arg -skipMacroValidation)"
+
+out="$(FAKE_SUMMARY='{"totalTestCount":9,"skippedTests":1,"expectedFailures":2}' run_script test)"
+case "$out" in *"통과 6 · 예상 실패 2 · 건너뜀 1"*) ok=yes ;; *) ok=no ;; esac
+assert_eq "test: 예상 실패와 건너뜀을 통과에서 제외한다" yes "$ok"
 
 finish

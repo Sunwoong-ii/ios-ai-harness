@@ -5,7 +5,7 @@
 
 ## 정해진 것
 
-- 에이전트: Claude Code를 먼저 지원한다. Codex는 후보 16에서 붙인다.
+- 에이전트: Claude Code와 Codex를 지원한다. 다른 에이전트에도 공통 CLI와 리뷰 기준을 배포한다.
 - 스크립트: bash + jq로 작성한다. 둘 다 macOS에 기본으로 들어 있어 따로 설치할 필요가 없다.
 - 설계 근거: 레퍼런스에서 도출한 범용 원칙을 따른다. 출처는 OpenAI, Anthropic, Böckeler, HumanLayer, Sentry 등이다.
 - 시험장: MotoTrace에서 각 단위를 실제로 돌려본다.
@@ -129,7 +129,9 @@
   - 진행 (2026-11-12): xcodeproj 앱 WorkoutRest(Xcode 27 `project.xcproj` + SPM 로컬 패키지 + TCA)를 먼저 적용했다.
     - 막힌 곳 8건을 고쳤다: detect의 `project.xcproj`·로컬 패키지 모듈, verify의 빈 `app.path`, build·test `--package`와 패키지 스킴 고르기, 테스트 없는 패키지 빌드, `skipMacroValidation`, `project.xcproj` 규칙 (ADR 0006, harness-log)
     - 남은 일: watchOS 시뮬레이터·detect (Watch 앱을 붙일 때), coinness-ios
-- [ ] 16. Codex 어댑터
+- [x] 16. Codex 어댑터와 공통 검사·리뷰 지침 ([ADR 0007](decisions/0007-agent-adapters.md))
+  - MotoTrace에서 Tuist 생성물 차단과 manifest 허용을 확인했다. WorkoutRest에서 Codex 설정 병합, 명령 규칙, 훅 입력을 검증한다.
+  - 실제 Codex 세션에서 자동으로 훅을 실행하려면 사용자가 훅을 검토하고 신뢰해야 한다.
 - [ ] 17. 평가: fixtures와 `claude plugin eval`로 하네스가 없을 때와 비교
 - [ ] 18. 래칫·청소 자동화: `harness-retro`, 주기 점검, 지식 큐레이션
 
